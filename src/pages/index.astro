@@ -1,0 +1,155 @@
+---
+import '@fontsource-variable/geist';
+import '@fontsource/geist-mono/latin-400.css';
+import '../style.css';
+import {discordURL} from '../presence.js';
+import {name, width, height, dots, projects} from '../letters.js';
+import {profileUrl} from '../pins.js';
+import {siDiscord, siGithub, siSteam} from 'simple-icons';
+
+const profiles = [
+  {icon: siGithub, label: 'GitHub · 4rrq', url: profileUrl},
+  {icon: siDiscord, label: 'Discord', url: discordURL},
+  {icon: siSteam, label: 'Steam · qjrt', url: 'https://steamcommunity.com/id/qjrt/'}
+];
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="description" content="bleron · Projects, Discord, GitHub and Steam." />
+    <link rel="icon" href="/mark.svg" type="image/svg+xml" />
+    <title>{name}</title>
+  </head>
+  <body>
+    <canvas id="contours" aria-hidden="true"></canvas>
+    <input id="scrollbar" type="range" min="0" max="100" step="any" value="0" aria-label="Page scroll position" hidden />
+    <main>
+      <section id="home" aria-label="Profile">
+        <div class="intro">
+          <h1>
+            <span class="sr-only">{name}</span>
+            <svg id="wordmark" viewBox={`0 0 ${width} ${height}`} fill="currentColor" aria-hidden="true">
+              <rect width="100%" height="100%" fill="transparent" />
+              {dots.map(({x,y}) => <circle cx={x} cy={y} r=".385" />)}
+            </svg>
+          </h1>
+          <div class="live" role="status" aria-atomic="true">
+            <div id="presence" data-state="waiting">
+              <i aria-hidden="true"></i><span>Connecting</span>
+            </div>
+            <ul id="activities" aria-label="Discord activity"></ul>
+          </div>
+          <a id="now-playing" target="_blank" rel="noopener noreferrer" inert>
+            <span class="player-content">
+              <span class="cover" aria-hidden="true"></span>
+              <span class="track-info">
+                <span class="track-name">
+                  <span class="song"></span>
+                  <span class="equalizer" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+                </span>
+                <span class="artist"></span>
+                <span class="timeline" hidden>
+                  <span></span>
+                  <span class="track-rail"><span class="track-fill"></span></span>
+                  <span></span>
+                </span>
+              </span>
+            </span>
+          </a>
+        </div>
+        <footer>
+          <button id="clock" aria-label="Show your local time">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4.5" ry="9.5"/><path d="M2.5 12h19"/>
+            </svg>
+            <time></time><span>UTC</span>
+          </button>
+          <a class="jump" href="#projects">projects</a>
+          <nav aria-label="Profiles">
+            {profiles.map(({icon, label, url}) => (
+              <a href={url} target="_blank" rel="noopener noreferrer" aria-label={label}>
+                <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <path d={icon.path}/>
+                </svg>
+                <span aria-hidden="true">{label}</span>
+              </a>
+            ))}
+          </nav>
+        </footer>
+      </section>
+      <section id="projects" aria-labelledby="project-title">
+        <div class="catalog">
+          <div class="project-heading">
+            <h2 id="project-title">
+              <span class="sr-only">projects</span>
+              <svg viewBox={`0 0 ${projects.width} ${projects.height}`} fill="currentColor" aria-hidden="true">
+                {projects.dots.map(({x,y}) => <circle cx={x} cy={y} r=".385" />)}
+              </svg>
+            </h2>
+            <a class="github" href={profileUrl} target="_blank" rel="noopener noreferrer">
+              <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d={siGithub.path}/></svg>
+              @4rrq
+            </a>
+          </div>
+          <ul id="repo-list" aria-label="Pinned repositories"></ul>
+          <p id="repo-status" role="status">Loading pinned projects…</p>
+          <noscript><style>#repo-status { display: none; }</style></noscript>
+        </div>
+        <a class="jump" href="#home">back to top</a>
+      </section>
+    </main>
+    <noscript><style>button, #presence { display: none; }</style></noscript>
+    <script>
+      import {watchPresence} from '../presence.js';
+      import {renderActivities} from '../activity.js';
+      import {mountPlayer} from '../spotify.js';
+      import {startContours} from '../contours.js';
+      import {animateLetters} from '../motion.js';
+      import {watchProjects} from '../projects.js';
+      import {mountScrollbar} from "../scrollbar.js";
+      mountScrollbar(document.querySelector<HTMLInputElement>("#scrollbar")!);
+      watchProjects(document.querySelector('#repo-list')!, document.querySelector('#repo-status')!);
+      const clock = document.querySelector<HTMLButtonElement>('#clock')!;
+      const presence = document.querySelector<HTMLElement>('#presence')!;
+      const list = document.querySelector<HTMLUListElement>('#activities')!;
+      let lastActivities = '';
+      animateLetters();
+      function label(button: HTMLButtonElement, title: string) {
+        button.setAttribute('aria-label', title);
+        button.title = title;
+      }
+      let local = false;
+      const time = clock.querySelector('time')!;
+      function tick() {
+        const d = new Date();
+        time.dateTime = d.toISOString();
+        time.textContent = local ? d.toTimeString().slice(0,8) : d.toISOString().slice(11,19);
+      }
+      clock.onclick = () => {
+        local = !local;
+        clock.querySelector('span')!.textContent = local ? 'LOCAL' : 'UTC';
+        label(clock, local ? 'Show UTC time' : 'Show your local time');
+        tick();
+      };
+      clock.title = 'Show your local time';
+      tick();
+      setInterval(tick, 1000);
+      const tint = startContours(document.querySelector<HTMLCanvasElement>('#contours')!);
+      const showTrack = mountPlayer(document.querySelector('#now-playing')!, tint);
+      watchPresence(({status, label, activities, track}) => {
+        showTrack(track);
+        if (presence.dataset.state !== status) {
+          presence.dataset.state = status;
+          presence.querySelector('span')!.textContent = label;
+        }
+        const next = JSON.stringify(activities);
+        if (next !== lastActivities) {
+          renderActivities(list, activities);
+          lastActivities = next;
+        }
+      });
+    </script>
+  </body>
+</html>
